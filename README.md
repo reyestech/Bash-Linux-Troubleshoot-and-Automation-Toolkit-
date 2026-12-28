@@ -9,7 +9,7 @@
 
 ## **Intro**
 **Overview**
-Effective Linux system administration and cybersecurity require prompt diagnostics, comprehensive visibility, and intelligent automation. This repository comprises a collection of Bash scripts designed to empower Linux administrators, DevOps engineers, and security teams with immediate troubleshooting capabilities. These scripts are designed to capture system metrics, diagnose issues, automate health checks, and enhance operational awareness, all while utilizing standard Linux utilities without requiring external dependencies.
+Effective Linux system administration and cybersecurity require prompt diagnostics, comprehensive visibility, and intelligent automation. This repository comprises a collection of Bash scripts designed to empower Linux administrators, DevOps engineers, and security teams with immediate troubleshooting capabilities. These scripts are designed to capture system metrics, diagnose issues, automate health checks, and enhance operational awareness, mostly with standard Linux utilities.
 
 This toolkit is particularly suitable for system administrators managing Linux servers, professionals learning Linux system administration, and experienced IT professionals seeking lightweight and reliable utilities for live incident response or root cause analysis. Each script is modular, well-documented, parameterizable, and safe for use across various Linux distributions on servers, workstations, or virtual machines.
 
@@ -21,17 +21,17 @@ This repository delivers a curated **suite of 12 Bash scripts** that empower sys
 
 Each script is:
 
-* **Dependency‑free** – built only on ubiquitous GNU/Linux tooling.
+* **Light on dependencies** – mostly built-in Linux tools. `ClamAV`, `debsums`, and `traceroute` are the exceptions.
 * **Parameter‑driven** – easily tailored to your environment.
 * **Comment‑rich** – ready for learning, audits, and pull‑requests.
 
-Whether you are a junior engineer looking to access all the included scripts immediately or a hiring manager scanning for actionable skills, this toolkit showcases **production-safe Bash craftsmanship**.
+Whether you are a junior engineer looking to access all the included scripts immediately or a hiring manager scanning for actionable skills, this toolkit showcases **practical Bash scripting**.
 
 <details>
 <summary><strong>📚 Table of Contents — click to expand</strong></summary>
 
-* [Quick‑Start](#quick‑start)
-* [Script‑Catalogue](#script‑catalogue)
+* [Quick‑Start](#-quickstart-guide)
+* [Script‑Catalogue](#scriptcatalogue)
 
   1. [collect\_system\_logs.sh](#1️⃣-collect_system_logssh)
   2. [check\_system\_integrity.sh](#2️⃣-check_system_integritysh)
@@ -42,7 +42,7 @@ Whether you are a junior engineer looking to access all the included scripts imm
   7. [audit\_local\_admin\_members.sh](#7️⃣-audit_local_admin_memberssh)
   8. [run\_antivirus\_scan.sh](#8️⃣-run_antivirus_scansh)
   9. [test\_network\_connectivity.sh](#9️⃣-test_network_connectivitysh)
-  10. [export\_firewall\_rules.sh](#🔟-export_firewall_rulessh)
+  10. [export\_firewall\_rules.sh](#-export_firewall_rulessh)
   11. [schedule\_automated\_system\_updates.sh](#1️⃣1️⃣-schedule_automated_system_updatessh)
   12. [rotate\_and\_archive\_logs.sh](#1️⃣2️⃣-rotate_and_archive_logssh)
 * [Conclusion](#conclusion)
@@ -57,7 +57,7 @@ Whether you are a junior engineer looking to access all the included scripts imm
 
 To get started with the toolkit, clone the repository to your local machine using git. This toolkit allows you to access all of the included scripts immediately. Once downloaded, navigate into the directory and make the scripts executable using chmod. You can then run any script directly from your terminal by calling its filename with a period (.) at the beginning. 
 
-These scripts are designed to be portable and require no external libraries, making them ideal for environments with limited internet access or strict security controls. They are suitable for use on laptops, servers, and virtual machines. Most scripts include comments and examples to help new users understand their purpose and structure.
+These scripts are designed to be portable, and most need nothing extra installed, making them ideal for environments with limited internet access or strict security controls. They are suitable for use on laptops, servers, and virtual machines. Most scripts include comments and examples to help new users understand their purpose and structure.
 
 <details>
    <summary><strong> 📋Click to View Script </strong></summary>
@@ -65,14 +65,14 @@ These scripts are designed to be portable and require no external libraries, mak
 
 ```bash
 # 1. Clone the repo
- git clone https://github.com/<your‑org>/bash-linux-troubleshoot-toolkit.git
- cd bash-linux-troubleshoot-toolkit
+git clone https://github.com/reyestech/Bash-Linux-Troubleshoot-and-Automation-Toolkit-.git
+cd Bash-Linux-Troubleshoot-and-Automation-Toolkit-
 
 # 2. Make everything executable
- chmod +x Scripts/*.sh
+chmod +x Scripts/*.sh
 
 # 3. Run any helper – e.g., grab the last 12 h of syslog + auth
- ./Scripts/collect_system_logs.sh --hours 12 --logs syslog,auth --output /tmp/IR
+sudo ./Scripts/collect_system_logs.sh --hours 12 --logs syslog,auth --output /tmp/IR
 ```
 
 </details>
@@ -87,14 +87,14 @@ All helpers accept `-h | --help` and print inline docs.
 
 In high-pressure incidents, every second counts, and the phrase "Logs or it did not happen" rings true. Navigating complex log files can lead to errors and delays, making collect_system_logs.sh an essential tool. This script automates the export of Syslog and journalctl files, organizing raw data into a compressed, forensics-ready archive.
 
-Instead of juggling multiple commands, users can access a structured archive suitable for immediate SIEM import or ticket attachment. The script categorizes log sources into distinct, timestamped files (e.g., syslog.log.gz, auth.log.gz), allowing analysts to quickly search logs with zgrep, input clean data into tools like Splunk, and compare collections to identify critical changes.
+Instead of juggling multiple commands, users can access a structured archive suitable for immediate SIEM import or ticket attachment. The script categorizes log sources into separate files (e.g., syslog.log.gz, auth.log.gz), allowing analysts to quickly search logs with zgrep, input clean data into tools like Splunk, and compare collections to identify critical changes.
 
 #### How it works
 
 * Accepts `--hours`, `--logs` (comma‑separated), `--journal_unit`, and `--output`.
 * Auto‑creates the destination folder.
 * For classic files, it uses an **awk date filter** (no brittle `sed` hacks).
-* For systemd hosts it calls `journalctl --since` with `--output export`.
+* For systemd services, it calls `journalctl --since`.
 * Compresses each log with `gzip -9` to save bandwidth when copying.
 
 #### Usage Example
@@ -112,32 +112,62 @@ Instead of juggling multiple commands, users can access a structured archive sui
 
 ```bash
 #!/usr/bin/env bash
+# Saves recent log lines to compressed files you can attach to a ticket.
+#
+# Usage:  sudo ./collect_system_logs.sh [--hours N] [--logs syslog,auth] [--output DIR]
+#         sudo ./collect_system_logs.sh --journal_unit ssh --since "2 days ago" [--output DIR]
+# Read-only. Most logs need sudo.
+
 set -euo pipefail
+
 HOURS=24; LOGS="syslog"; OUT="$(pwd)/Logs"; UNIT=""; SINCE=""
 while [[ $# -gt 0 ]]; do
   case $1 in
-    --hours)   HOURS="$2" ; shift 2;;
-    --logs)    LOGS="$2"  ; shift 2;;
-    --output)  OUT="$2"   ; shift 2;;
-    --journal_unit) UNIT="$2"; shift 2;;
-    --since)   SINCE="$2" ; shift 2;;
-    -h|--help) grep -E "^#" "$0" | cut -c4-; exit 0;;
-    *) echo "Unknown: $1"; exit 1;;
-  esac;
+    --hours)        HOURS="$2"; shift 2;;
+    --logs)         LOGS="$2";  shift 2;;
+    --output)       OUT="$2";   shift 2;;
+    --journal_unit) UNIT="$2";  shift 2;;
+    --since)        SINCE="$2"; shift 2;;
+    -h|--help)      sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 0;;
+    *) echo "Unknown option: $1 (try --help)"; exit 1;;
+  esac
 done
 mkdir -p "$OUT"
+
 if [[ -n $UNIT ]]; then
-  journalctl -u "$UNIT" --since "${SINCE:-$HOURS hour ago}" | gzip > "$OUT/${UNIT}.journal.gz"
+  journalctl -u "$UNIT" --since "${SINCE:-$HOURS hours ago}" --no-pager | gzip -9 > "$OUT/${UNIT}.journal.gz"
   echo "✓ exported journal for $UNIT"
-else
-  START="$(date --date="-$HOURS hour" '+%b %e %H:%M:%S')"
-  IFS=',' read -ra FILES <<< "$LOGS"
-  for f in "${FILES[@]}"; do
-    [[ -f /var/log/$f ]] || { echo "! /var/log/$f missing"; continue; }
-    awk -v dt="$START" '$0>=dt' "/var/log/$f" | gzip > "$OUT/${f}.log.gz"
-    echo "✓ exported $f"
-  done
+  exit 0
 fi
+
+# Every timestamp becomes YYYYMMDDHHMMSS, so lines compare correctly across months.
+start="$(date -d "-$HOURS hours" +%Y%m%d%H%M%S)"
+today="$(date +%Y%m%d)"
+
+IFS=',' read -ra FILES <<< "$LOGS"
+for f in "${FILES[@]}"; do
+  path="/var/log/$f"
+  [[ -f $path ]] || path="/var/log/$f.log"        # "auth" means auth.log
+  [[ -f $path ]] || { echo "! /var/log/$f not found"; continue; }
+
+  awk -v start="$start" -v today="$today" '
+    BEGIN {
+      split("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec", m)
+      for (i in m) month[m[i]] = i
+      year = substr(today, 1, 4)
+    }
+    $1 ~ /^[0-9][0-9][0-9][0-9]-/ {               # 2026-12-28T09:15:00 style
+      t = substr($1, 1, 19); gsub(/[^0-9]/, "", t)
+    }
+    $1 in month {                                 # Dec 28 09:15:00 style, which has no year
+      clock = $3; gsub(/:/, "", clock)
+      day = sprintf("%02d%02d", month[$1], $2)
+      t = (day > substr(today, 5) ? year - 1 : year) day clock
+    }
+    t >= start                                    # lines with no timestamp follow the one above
+  ' "$path" | gzip -9 > "$OUT/${f%.log}.log.gz"
+  echo "✓ exported $path"
+done
 ```
 
 </details>
@@ -171,16 +201,31 @@ sudo ./check_system_integrity.sh
 
 ```bash
 #!/usr/bin/env bash
+# Checks installed packages for files that were changed, and saves a report.
+#
+# Usage:  sudo ./check_system_integrity.sh
+# Read-only. Debian and Ubuntu need the debsums package.
+
 set -euo pipefail
+[[ ${1:-} =~ ^(-h|--help)$ ]] && { sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 0; }
+
 LOG="integrity_$(date +%Y%m%d).txt"
 source /etc/os-release
-if [[ $ID =~ (debian|ubuntu) ]]; then
+
+# Both tools return an error code when they find changes. "|| true" keeps the
+# script going so it can tell you about them.
+if [[ "$ID ${ID_LIKE:-}" =~ (debian|ubuntu) ]]; then
   command -v debsums >/dev/null || { echo "Install debsums: sudo apt install debsums"; exit 1; }
-  debsums -s > "$LOG"
+  debsums -c > "$LOG" || true
 else
-  rpm -Va | tee "$LOG"
+  rpm -Va > "$LOG" || true
 fi
-[[ -s $LOG ]] && echo "⚠️ Issues found – see $LOG" || echo "✔ Integrity OK"
+
+if [[ -s $LOG ]]; then
+  echo "⚠ Issues found ($(wc -l < "$LOG")) – see $LOG"
+else
+  echo "✔ Integrity OK"
+fi
 ```
 
 </details>
@@ -197,7 +242,7 @@ For threat hunts, it highlights suspicious destinations; for operations, it surf
 
 #### How it works
 
-* Wraps `netstat -pant` (fallback: `ss -pant`).
+* Reads `ss -tnp`, which comes with most Linux systems.
 * Filters on `ESTABLISHED` state.
 * Parses the PID/command and maps it to the username.
 * Sorts by remote host for coherence.
@@ -213,10 +258,25 @@ For threat hunts, it highlights suspicious destinations; for operations, it surf
 
 ```bash
 #!/usr/bin/env bash
+# Lists established TCP connections with the program and user behind each one.
+#
+# Usage:  ./get_active_connections.sh
+# Read-only. Uses sudo so it can see every user's programs.
+
 set -euo pipefail
-sudo netstat -pant 2>/dev/null | awk '$6=="ESTABLISHED" {print $4,$5,$7}' | while read l r pu; do
-  pid="${pu%%/*}"; proc="${pu##*/}"; user=$(ps -o user= -p "$pid" 2>/dev/null || echo "-")
-  printf "%s -> %-22s %-8s %s\n" "$l" "$r" "$user" "$proc"
+[[ ${1:-} =~ ^(-h|--help)$ ]] && { sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 0; }
+
+# ss shows the program like this: users:(("sshd",pid=700,fd=4))
+pattern='"([^"]+)",pid=([0-9]+)'
+
+printf "%-26s %-26s %-10s %s\n" LOCAL REMOTE USER PROGRAM
+sudo ss -Htnp state established | while read -r _ _ from to info; do
+  name="-"; user="-"
+  if [[ $info =~ $pattern ]]; then
+    name="${BASH_REMATCH[1]}"
+    user="$(ps -o user= -p "${BASH_REMATCH[2]}" 2>/dev/null || echo "-")"
+  fi
+  printf "%-26s %-26s %-10s %s\n" "$from" "$to" "$user" "$name"
 done | sort -k2
 ```
 
@@ -237,7 +297,7 @@ Because it relies solely on ubiquitous GNU utilities (uptime, free, df, and pack
 * CPU: `uptime` for 1/5/15‑min load.
 * Memory: `free -m`.
 * Disk: `df -hT` sans tmpfs.
-* Pending updates: auto‑detects `apt`, `dnf`, or `yum`.
+* Pending updates: auto‑detects `apt` or `dnf`.
 * Prints a labeled report.
 
 #### Usage Example
@@ -254,17 +314,31 @@ diff -u before_fix.txt after_fix.txt
 
 ```bash
 #!/usr/bin/env bash
+# Shows CPU load, memory, disk space and waiting updates in one report.
+#
+# Usage:  ./system_health_snapshot.sh
+# Read-only. Run it before and after a fix, then compare the two.
+
 set -euo pipefail
-echo "== CPU LOAD =="; uptime
+[[ ${1:-} =~ ^(-h|--help)$ ]] && { sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 0; }
 
-echo "\n== MEMORY (MB) =="; free -m
+echo "== CPU LOAD =="
+uptime
 
-echo "\n== DISK (GB) =="; df -hT | grep -Ev '^tmpfs|^udev'
+echo; echo "== MEMORY (MB) =="
+free -m
 
+echo; echo "== DISK =="
+df -hT | grep -Ev '^(tmpfs|udev)'
+
+echo; echo "== WAITING UPDATES =="
 if command -v apt >/dev/null; then
-  echo "\n== PENDING APT UPDATES =="; sudo apt list --upgradable 2>/dev/null | tail -n +2 | wc -l
+  apt list --upgradable 2>/dev/null | grep -c '/' || true
 elif command -v dnf >/dev/null; then
-  echo "\n== PENDING DNF UPDATES =="; sudo dnf check-update -q | grep -c '^'
+  # dnf returns 100 when updates are waiting, which is not an error here.
+  dnf -q check-update 2>/dev/null | grep -c . || true
+else
+  echo "Not checked (no apt or dnf here)"
 fi
 ```
 
@@ -281,7 +355,7 @@ Historical reports also reveal attack trends, helping security teams justify MFA
 #### How it works
 
 * Accepts `--hours` and `--threshold`.
-* Greps `/var/log/auth.log` *or* journal for "Failed password".
+* Looks for "Failed password" in the journal, or in `/var/log/auth.log` if there isn't one.
 * Parses IP + username with `awk`.
 * Uses `uniq -c` to tally.
 * Prints offenders sorted high‑to‑low.
@@ -297,21 +371,43 @@ sudo ./detect_bruteforce_logons.sh --hours 12 --threshold 20
 
 ```bash
 #!/usr/bin/env bash
+# Finds addresses with many failed SSH sign-ins, grouped by address and user.
+#
+# Usage:  sudo ./detect_bruteforce_logons.sh [--hours N] [--threshold N]
+# Read-only. Default is the last 24 hours, with 15 or more failures.
+
 set -euo pipefail
+
 HOURS=24; THRESH=15
 while [[ $# -gt 0 ]]; do
   case $1 in
-    --hours) HOURS="$2"; shift 2;;
+    --hours)     HOURS="$2";  shift 2;;
     --threshold) THRESH="$2"; shift 2;;
-    *) echo "Usage: $0 [--hours N] [--threshold N]"; exit 1;;
+    -h|--help)   sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 0;;
+    *) echo "Unknown option: $1 (try --help)"; exit 1;;
   esac
 done
-SINCE="$(date --date="-$HOURS hour" '+%b %e %H')"
-LOGSRC="/var/log/auth.log"
-[[ -f $LOGSRC ]] || { echo "No $LOGSRC found"; exit 1; }
-awk -v dt="$SINCE" '$0>dt && /Failed password/' "$LOGSRC" | \
-  awk '{ip=$NF; user=$(NF-5); print ip","user}' | sort | uniq -c | sort -nr | \
-  awk -v t=$THRESH '$1>=t {printf "%s attempts\tIP:%s\tUser:%s\n",$1,substr($2,1,index($2,",")-1),substr($2,index($2,",")+1)}'
+
+read_log() {
+  if command -v journalctl >/dev/null; then
+    journalctl --since "$HOURS hours ago" --no-pager -o cat
+  elif [[ -r /var/log/auth.log ]]; then
+    echo "No journal here, so this checks all of /var/log/auth.log." >&2
+    cat /var/log/auth.log
+  else
+    echo "No journal or /var/log/auth.log found." >&2
+  fi
+}
+
+# A line looks like: Failed password for invalid user bob from 203.0.113.9 port 5022 ssh2
+found="$(read_log | awk '
+    /Failed password for/ {
+      for (i = 2; i < NF; i++) if ($i == "from") { user = $(i-1); ip = $(i+1) }
+      print ip, user
+    }' | sort | uniq -c | sort -rn |
+  awk -v t="$THRESH" '$1 >= t { printf "%s attempts\tIP:%s\tUser:%s\n", $1, $2, $3 }')"
+
+echo "${found:-No address reached $THRESH failed sign-ins.}"
 ```
 
 </details>
@@ -328,9 +424,9 @@ Embed it in CI smoke tests or golden image validation to enforce network surface
 
 #### How it works
 
-* Executes `ss -tulnp` (fallback: `netstat -tulnp`).
+* Runs `ss -tulnp`.
 * Extracts protocol, address\:port, PID.
-* Resolves PID → command via `/proc/<pid>/comm`.
+* Takes the program name from the same line.
 * Sorts by address.
 
 #### Usage Example
@@ -344,10 +440,24 @@ Embed it in CI smoke tests or golden image validation to enforce network surface
 
 ```bash
 #!/usr/bin/env bash
+# Lists open TCP and UDP ports with the program using each one.
+#
+# Usage:  ./get_listening_ports.sh
+# Read-only. Uses sudo so it can see every user's programs.
+
 set -euo pipefail
-sudo ss -tulnp | awk 'NR>1 {print $1,$5,$7}' | while read proto addr proc; do
-  pid="${proc%%,*}"; pid="${pid//pid=}"; cmd="$(ps -p $pid -o comm= 2>/dev/null)";
-  printf "%-4s %-25s %-6s\n" "$proto" "$addr" "$cmd"
+[[ ${1:-} =~ ^(-h|--help)$ ]] && { sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 0; }
+
+# ss shows the program like this: users:(("sshd",pid=700,fd=3))
+pattern='"([^"]+)",pid=([0-9]+)'
+
+printf "%-6s %-28s %-8s %s\n" PROTO ADDRESS PID PROGRAM
+sudo ss -Htulnp | while read -r proto _ _ _ addr _ info; do
+  name="-"; pid="-"
+  if [[ $info =~ $pattern ]]; then
+    name="${BASH_REMATCH[1]}"; pid="${BASH_REMATCH[2]}"
+  fi
+  printf "%-6s %-28s %-8s %s\n" "$proto" "$addr" "$pid" "$name"
 done | sort -k2
 ```
 
@@ -381,14 +491,24 @@ Automation here replaces error-prone manual reviews and acts as an early warning
 
 ```bash
 #!/usr/bin/env bash
+# Lists accounts with admin rights and flags any that aren't on your safe list.
+#
+# Usage:  ./audit_local_admin_members.sh
+# Read-only. Edit the SAFE list below to match your system.
+
 set -euo pipefail
+[[ ${1:-} =~ ^(-h|--help)$ ]] && { sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 0; }
+
 SAFE=(root adminuser)
-admins=( $(awk -F: '($3==0){print $1}' /etc/passwd) )
+
+admins=( $(awk -F: '$3 == 0 { print $1 }' /etc/passwd) )
 for g in sudo wheel; do
-  [[ $(getent group $g) ]] && admins+=( $(getent group $g | cut -d: -f4 | tr , ' ') )
+  # Most systems have only one of these groups, so a missing one is fine.
+  admins+=( $(getent group "$g" | cut -d: -f4 | tr ',' ' ' || true) )
 done
+
 for u in "${admins[@]}"; do
-  if [[ " ${SAFE[*]} " =~ " $u " ]]; then
+  if [[ " ${SAFE[*]} " == *" $u "* ]]; then
     echo "✔ $u (expected)"
   else
     echo "⚠ $u (review)"
@@ -413,7 +533,7 @@ Invoke **ClamAV** (or substitute with your preferred engine) on demand, then par
 * Checks for `clamscan` binary.
 * Accepts optional target path; defaults to `/`.
 * Logs to a timestamped file.
-* Evaluates infection count and prints verdict.
+* Prints a clear result: clean, threats found, or scan error.
 
 #### Usage Example
 
@@ -426,16 +546,27 @@ sudo ./run_antivirus_scan.sh /var/www
 
 ```bash
 #!/usr/bin/env bash
+# Scans a folder with ClamAV, saves the log and gives a clear result.
+#
+# Usage:  sudo ./run_antivirus_scan.sh [FOLDER]
+# Read-only. Scans everything (/) if you don't name a folder. Needs ClamAV.
+
 set -euo pipefail
-TARGET=${1:-/}
+[[ ${1:-} =~ ^(-h|--help)$ ]] && { sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 0; }
+
+TARGET="${1:-/}"
 LOG="clamscan_$(date +%Y%m%d_%H%M).log"
-command -v clamscan >/dev/null || { echo "Install ClamAV"; exit 1; }
-clamscan -ri "$TARGET" | tee "$LOG"
-if grep -q "Infected files: 0" "$LOG"; then
-  echo "✔ No threats detected"
-else
-  echo "⚠ Threats found – see $LOG"
-fi
+command -v clamscan >/dev/null || { echo "Install ClamAV first"; exit 1; }
+
+# clamscan returns 0 for clean, 1 when it finds something, and 2 for an error.
+result=0
+clamscan -ri "$TARGET" | tee "$LOG" || result=$?
+
+case $result in
+  0) echo "✔ No threats detected";;
+  1) echo "⚠ Threats found – see $LOG";;
+  *) echo "✖ The scan had errors – see $LOG";;
+esac
 ```
 
 </details>
@@ -444,18 +575,18 @@ fi
 
 ### 9️⃣ test\_network\_connectivity.sh
 
-Contrary to myth, Linux malware exists, and unchecked file servers can become propagation hubs. This wrapper triggers a recursive, low-noise ClamAV scan, logs findings, and summarises infections in a single line so health monitors or cron mail can pick them up instantly.
+When someone says "the network is down," the first job is finding out where it stops. This script pings each target and shows the average response time. If one doesn't answer, it traces the path and shows the last hop that did.
 
-Use it to vet user uploads, sweep build artifacts before CI promotion, or validate cloud images pre-deployment without relying on heavier commercial agents.
+Use it to tell a problem on your own network from one farther out before you open a ticket.
 
-> Differentiate local, LAN, or WAN problems using a combo of `ping` and `traceroute`/`mtr`.
+> Differentiate local, LAN, or WAN problems using `ping` and `traceroute`.
 
 #### How it works
 
 * Built‑in TARGETS array (edit) or pass args.
 * Pings with 4 probes + 2‑sec timeout.
 * If unreachable, runs `traceroute -n` up to 20 hops.
-* Prints reachability, RTT, and last hop.
+* Prints reachability, RTT, and the last hop that answered.
 
 #### Usage Example
 
@@ -468,16 +599,27 @@ Use it to vet user uploads, sweep build artifacts before CI promotion, or valida
 
 ```bash
 #!/usr/bin/env bash
+# Pings one or more targets. If one doesn't answer, shows where the path stops.
+#
+# Usage:  ./test_network_connectivity.sh [TARGET ...]
+# Read-only. With no targets, it checks two public addresses and github.com.
+
 set -euo pipefail
+[[ ${1:-} =~ ^(-h|--help)$ ]] && { sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 0; }
+
 TARGETS=("$@")
 [[ ${#TARGETS[@]} -eq 0 ]] && TARGETS=(8.8.8.8 1.1.1.1 github.com)
+
 for t in "${TARGETS[@]}"; do
-  if ping -c4 -W2 "$t" &>/dev/null; then
-    rtt=$(ping -c4 "$t" | awk -F/ 'END{print $5" ms"}')
+  if reply="$(ping -c4 -W2 "$t" 2>/dev/null)"; then
+    rtt="$(awk -F/ 'END { print $5 " ms" }' <<< "$reply")"
     echo "✔ $t reachable – avg RTT $rtt"
+  elif command -v traceroute >/dev/null; then
+    # Keep the last hop that answered. A hop that didn't shows up as "*".
+    hop="$(traceroute -n -m 20 "$t" 2>/dev/null | awk 'NR > 1 && $2 != "*" { h = $2 } END { print h }' || true)"
+    echo "✖ $t unreachable – last hop that answered: ${hop:-none}"
   else
-    hops=$(traceroute -n -m 20 "$t" | tail -1 | awk '{print $1}')
-    echo "✖ $t unreachable – reached $hops hops"
+    echo "✖ $t unreachable (install traceroute to see where it stops)"
   fi
 done
 ```
@@ -495,7 +637,7 @@ Please make sure to automate it post-deployment so every change to the infrastru
 
 #### How it works
 
-* Checks for `iptables-save`, else `nft`.
+* Checks for `nft`, else `iptables-save`.
 * Emits to `firewall_YYYYMMDD_HHMM.rules`.
 
 #### Usage Example
@@ -510,14 +652,23 @@ sudo ./export_firewall_rules.sh
 
 ```bash
 #!/usr/bin/env bash
+# Saves the current firewall rules to a dated file, so you can compare them later.
+#
+# Usage:  sudo ./export_firewall_rules.sh
+# Read-only.
+
 set -euo pipefail
+[[ ${1:-} =~ ^(-h|--help)$ ]] && { sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 0; }
+
 OUT="firewall_$(date +%Y%m%d_%H%M).rules"
-if command -v iptables-save >/dev/null; then
-  sudo iptables-save > "$OUT"
-elif command -v nft >/dev/null; then
+
+# nft goes first because it also shows rules that iptables-save can miss.
+if command -v nft >/dev/null; then
   sudo nft list ruleset > "$OUT"
+elif command -v iptables-save >/dev/null; then
+  sudo iptables-save > "$OUT"
 else
-  echo "No supported firewall found"; exit 1;
+  echo "No supported firewall found"; exit 1
 fi
 echo "✓ Rules saved to $OUT"
 ```
@@ -549,15 +700,24 @@ sudo ./schedule_automated_system_updates.sh
 
 ```bash
 #!/usr/bin/env bash
+# Adds a weekly job that installs updates and logs what it did.
+#
+# Usage:  sudo ./schedule_automated_system_updates.sh
+# This script makes a change. To undo it:  sudo rm /etc/cron.weekly/auto_update
+
 set -euo pipefail
+[[ ${1:-} =~ ^(-h|--help)$ ]] && { sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 0; }
+
 CRON="/etc/cron.weekly/auto_update"
-cat <<'EOS' | sudo tee "$CRON" >/dev/null
+
+sudo tee "$CRON" >/dev/null <<'EOS'
 #!/bin/bash
 exec > /var/log/auto_update.log 2>&1
-if command -v apt >/dev/null; then
-  apt update && apt -y dist-upgrade
+if command -v apt-get >/dev/null; then
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update && apt-get -y dist-upgrade
 elif command -v dnf >/dev/null; then
-  dnf -y upgrade-- refresh
+  dnf -y upgrade --refresh
 fi
 EOS
 sudo chmod +x "$CRON"
@@ -578,8 +738,9 @@ Ideal for containers or IoT devices with limited storage, the script keeps criti
 #### How it works
 
 * Default source `/var/log` and dest `/var/log/archive` (edit vars).
-* Finds large files not already `.gz`.
+* Finds large files not already `.gz`, and skips the systemd journal and sign-in records.
 * `gzip -c` to archive; truncates original with `: > file`.
+* Puts the folder and time in each archive name, so nothing gets overwritten.
 
 #### Usage Example
 
@@ -592,28 +753,47 @@ sudo ./rotate_and_archive_logs.sh
 
 ```bash
 #!/usr/bin/env bash
+# Compresses log files over 50 MB into an archive folder, then empties the originals.
+#
+# Usage:  sudo ./rotate_and_archive_logs.sh
+# This script makes changes. It skips the systemd journal and sign-in records,
+# because emptying those would damage them.
+
 set -euo pipefail
-SRC=/var/log; DST=/var/log/archive; SZ=50M
-mkdir -p "$DST-- ind "$SRC" -type f -size +$SZ ! -name '*.gz' | while read f; do
-  gzip -c "$f" > "$DST/$(basename "$f").gz" && : > "$f"
-  echo "Rotated $f"
+[[ ${1:-} =~ ^(-h|--help)$ ]] && { sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 0; }
+
+SRC=/var/log; DST=/var/log/archive; SIZE=50M
+STAMP="$(date +%Y%m%d_%H%M%S)"
+mkdir -p "$DST"
+
+find "$SRC" -type f -size +"$SIZE" ! -name '*.gz' ! -path "$DST/*" ! -path "$SRC/journal/*" \
+     ! -name 'wtmp*' ! -name 'btmp*' ! -name 'lastlog' -print0 |
+while IFS= read -r -d '' f; do
+  # The folder and time go in the name, so one archive never overwrites another.
+  name="${f#"$SRC"/}"
+  archive="$DST/${name//\//_}_$STAMP.gz"
+
+  if gzip -c "$f" > "$archive"; then
+    : > "$f"
+    echo "Rotated $f"
+  else
+    rm -f "$archive"
+    echo "! Could not archive $f, so it was left alone"
+  fi
 done
 ```
 
 </details>
 
 ---
----
 
 ## **Conclusion**
 
-Conclusion
-
 The Bash-Linux-Troubleshoot Toolkit is a practical resource for professionals and learners focused on quick, precise, and simple Linux administration. Each script is designed to help users identify and resolve issues using reliable tools on most Linux systems. This toolkit is beneficial for a variety of users, from junior engineers managing their first server to security analysts tackling threats and IT managers empowering their teams.
 
-In addition to its practical applications, it serves as an educational tool for recruiters, mentors, and contributors to adapt to changing infrastructure needs. The toolkit is versatile and extensible, emphasizing clear and actionable scripting. We hope it becomes an essential part of your operational playbook and inspires the development of automation solutions. Your feedback and collaboration are incredibly  welcome to enhance this resource for the open-source and IT communities.
+In addition to its practical applications, it serves as an educational tool for recruiters, mentors, and contributors to adapt to changing infrastructure needs. The toolkit is versatile and extensible, emphasizing clear and actionable scripting. We hope it becomes an essential part of your operational playbook and inspires the development of automation solutions. Your feedback and collaboration are welcome to enhance this resource for the open-source and IT communities.
 
-⭐ The future repository if you find this concept helpful! As scripts are developed, issues with bugs or new features are raised. Happy scripting — and automate all the things! 
+⭐ Star the repository if you find it helpful, and open an issue if you find a bug or want a new feature.
 
 
 🔍 — Happy hunting and automate *all* the things! 
